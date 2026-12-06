@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- Song share page. Lives at abhi15072004.github.io/abhinandu-releases/
+     (copy of this file as index.html in the public releases repo, Pages on).
+     ?v=<videoId> → opens the app if installed, else downloads the right build. -->
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abhinandu</title>
+<meta property="og:title" content="Abhinandu pe suno 🎵">
+<meta property="og:description" content="Tap karo — app me khulega, nahi hai to download ho jayega.">
+<style>
+  :root { --bg:#fff; --fg:#111; --muted:#666; --accent:#6c4cf1; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111; --fg:#eee; --muted:#999; } }
+  body { margin:0; min-height:100vh; display:grid; place-items:center;
+         background:var(--bg); color:var(--fg); font:16px system-ui,sans-serif; }
+  main { padding:24px 16px; max-width:420px; text-align:center; }
+  img { width:220px; max-width:100%; border-radius:12px; }
+  a.btn { display:block; margin:12px 0; padding:14px; border-radius:12px;
+          background:var(--accent); color:#fff; text-decoration:none; font-weight:600; }
+  a.alt { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  p { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <img id="art" alt="" hidden>
+  <h1>Abhinandu 🎵</h1>
+  <p id="msg">Khul raha hai…</p>
+  <a class="btn" id="open" href="#">App me kholo</a>
+  <a class="btn alt" id="dl" href="https://github.com/abhi15072004/abhinandu-releases/releases/latest">App download karo</a>
+</main>
+<script>
+const q = new URLSearchParams(location.search);
+const v = /^[A-Za-z0-9_-]{11}$/.test(q.get('v') || '') ? q.get('v') : '';
+const ua = navigator.userAgent;
+const android = /Android/i.test(ua);
+const windows = /Windows/i.test(ua);
+const appLink = 'abhinandu://play' + (v ? '?v=' + v : '');
+const msg = document.getElementById('msg');
+const openBtn = document.getElementById('open');
+const dlBtn = document.getElementById('dl');
+
+if (v) {
+  const art = document.getElementById('art');
+  art.src = 'https://i.ytimg.com/vi/' + v + '/hqdefault.jpg';
+  art.hidden = false;
+}
+
+// Newest build for this device, straight from the release (asset names carry
+// the version, so they're looked up rather than hard-coded).
+async function assetUrl() {
+  const want = android ? (/armv7|armeabi/i.test(ua) ? 'armeabi-v7a.apk' : 'arm64-v8a.apk')
+             : windows ? 'windows-x64-setup.exe' : null;
+  if (!want) return null;
+  try {
+    const r = await fetch('https://api.github.com/repos/abhi15072004/abhinandu-releases/releases/latest');
+    const j = await r.json();
+    const a = (j.assets || []).find(x => x.name.endsWith(want));
+    return a ? a.browser_download_url : null;
+  } catch (e) { return null; }
+}
+
+async function download() {
+  msg.textContent = 'App nahi mila — download shuru ho raha hai…';
+  const url = await assetUrl();
+  if (url) { dlBtn.href = url; location.href = url; }
+  else msg.textContent = 'Neeche se download karo.';
+}
+
+if (q.get('dl') === '1') {
+  // Android Chrome came back here because the app isn't installed.
+  download();
+} else if (android) {
+  // Chrome opens the app if installed, else follows the fallback back here
+  // with dl=1, which starts the APK download.
+  const back = location.origin + location.pathname + '?dl=1' + (v ? '&v=' + v : '');
+  const intent = 'intent://play' + (v ? '?v=' + v : '') +
+    '#Intent;scheme=abhinandu;package=com.abhinandu.music;S.browser_fallback_url=' +
+    encodeURIComponent(back) + ';end';
+  openBtn.href = intent;
+  location.href = intent;
+} else {
+  // Windows/others: try the app; if the browser never leaves the page (no
+  // "Open Abhinandu?" prompt), the app isn't installed → download.
+  openBtn.href = appLink;
+  let left = false;
+  addEventListener('blur', () => { left = true; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) left = true; });
+  location.href = appLink;
+  setTimeout(() => { if (!left) download(); }, 2500);
+}
+</script>
+</body>
+</html>
